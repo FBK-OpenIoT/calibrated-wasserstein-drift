@@ -10,6 +10,18 @@ This release includes the 25-site XGBoost soil-moisture workflow and the scripts
 
 ### Added
 
+- 25-site soil-moisture case: `experiments/soil_sites25.json` and
+  `experiments/soil_sites25_info.json`, selected by
+  `experiments/select_soil_sites.py` with ESA WorldCover land cover
+  (`experiments/worldcover.py`), and `--sites-file` in
+  `experiments.soil_moisture` to run any site list. The four original sites
+  stay the default.
+- `experiments/soil_sites_analysis.py` (season-matched, placebo-date and
+  difference-in-differences analysis of a soil run),
+  `experiments/plot_soil_sites_overview.py` and
+  `experiments/plot_wasserstein_diagnostics.py` (Figures 4 and 5).
+- `experiments/iqr_diagnostic.py`, which measures the IQR of the distance
+  history when the Wasserstein detector alarms.
 - Gradual-drift (linear ramp) scenarios: `ramp_length` in
   `abrupt_linear_drift_stream` and `friedman_f1_f2_switch` (default 0, the
   unchanged abrupt switch), and `experiments/ramp_sweep.py`, which calibrates
@@ -22,3 +34,11 @@ This release includes the 25-site XGBoost soil-moisture workflow and the scripts
   row of `evaluate_with_params` and `evaluate_fixed_detector` now has them;
   `add_cd_moa_metrics` and `experiments/cd_moa_table.py` compute them for
   saved runs without rerunning the benchmark.
+
+### Changed
+
+- The release assets archive the 25-site input snapshots and the outputs of the
+  reported run; REPRODUCIBILITY.md lists their checksums and the commands for
+  every table and figure.
+- `plot_soil_moisture.py` and `check_soil_moisture_paper.py` now refer to the
+  archived four-site study of release v0.1.0.

@@ -7,10 +7,19 @@ numbers refer to the paper.
 
 ## Summary
 
-| Paper results | Workflow |
-|---------------|----------|
-| Sections 5 and 6, Tables 1 through 7, Figures 2 and 3, Appendices B through F | Main benchmark and diagnostic commands below |
-| Section 7, Tables 8 through 10, Figures 4 and 5, Appendix G | 25-site XGBoost run, analysis and figures below |
+| Paper results | Script |
+|---------------|--------|
+| Table 1, Appendices B and C | `run_all_tests.py --rescale` |
+| Table 2 (CD-MOA metrics) | `cd_moa_table.py`, on the output of `run_all_tests.py --rescale` |
+| Table 3 (mixture separation) | `severity_sweep.py --rescale` |
+| Table 4 (gradual drift) | `ramp_sweep.py --rescale` |
+| Table 5 (repeated calibration) | `calibration_robustness.py` |
+| Table 6, Appendix F (batches) | `batch_checking.py --all --rescale` |
+| Table 7 (repeated calibration in batches) | `calibration_robustness.py --batch-size B` |
+| Appendix D (ablations) | `ablation_study.py` |
+| Appendix E (sensitivity) | `sensitivity_analysis.py` |
+| Figures 2 and 3 | Values from `run_all_tests.py` and `severity_sweep.py`; see below |
+| Tables 8 through 10, Figures 4 and 5, Appendix G | 25-site soil-moisture run, analysis and figures |
 | Figure 1 | Pipeline diagram; no code involved |
 
 ## Synthetic experiments
@@ -35,7 +44,29 @@ uv run python experiments/calibration_robustness.py
 uv run python experiments/ablation_study.py
 uv run python experiments/sensitivity_analysis.py
 uv run python experiments/batch_checking.py --all --rescale
+uv run python experiments/cd_moa_table.py --input data/median_rescaled/test_summary_results.csv
 ```
+
+`ramp_sweep.py` also evaluates the abrupt scenario, so its output contains
+every row of Table 4, including the abrupt rows (ramp length 0). In Table 2, MTD and MTR
+are reported as n/a where `conditional_delay_reportable` is false in
+`test_summary_results.csv`, the same criterion as for the conditional delays of
+Table 1.
+
+Table 7 repeats the Wasserstein calibration on bimodal shift with 20
+calibration draws at each batch size. One run per batch size, each in its own
+output directory:
+
+```bash
+for B in 1 10 50 100; do
+  uv run python experiments/calibration_robustness.py --scenarios "Bimodal shift" \
+      --batch-size $B --seeds $(seq 42 61) --output-dir data/batch_robustness/batch_$B
+done
+```
+
+The seeds of the 20 draws behind the published table were not archived. Any
+20 seeds give 20 independent calibration draws, so the ranges in a rerun can
+differ slightly from the published ones.
 
 Without `--rescale`, ADWIN and Page-Hinkley read raw squared errors and their
 results differ from the paper's. Use runs that include Wasserstein for the
@@ -43,8 +74,10 @@ paper's tables: the common false-positive window starts after the largest
 warm-up among the detectors in a run, and only with Wasserstein is it the
 paper's [3000, 15000).
 
-`severity_sweep.py` writes interactive HTML plots of the quantities in
-Figure 3; Figure 2 is drawn from the CSV outputs of `run_all_tests.py`.
+The repository does not include the script that drew Figures 2 and 3. Their
+values come from `test_summary_results.csv` of the main run (Figure 2) and
+`severity_sweep_results.csv` (Figure 3), and `severity_sweep.py` also writes
+interactive HTML plots of the Figure 3 quantities.
 
 ## Soil-moisture case
 
@@ -56,25 +89,30 @@ variables and file format.
 Reproducing the manuscript's values requires these original snapshots. Release
 v0.2.0 archives them, together with the outputs of the run reported in the
 paper. Download the two assets from the
-[v0.2.0 release](https://github.com/FBK-OpenIoT/calibrated-wasserstein-drift/releases/tag/v0.2.0),
-check them against the table below, and unzip them at the repository root.
-Each archive has a `SHA256SUMS` file for its contents:
-
-```bash
-unzip soil_moisture_sites25_inputs_2026-11-30.zip
-sha256sum -c SHA256SUMS
-```
+[v0.2.0 release](https://github.com/FBK-OpenIoT/calibrated-wasserstein-drift/releases/tag/v0.2.0)
+and check them against this table:
 
 | 25-site asset | SHA-256 |
 | --- | --- |
 | `soil_moisture_sites25_inputs_2026-11-30.zip` | `5e072b19d4b3a9607c437e3b38eb7bbe504c19533f27e42af799243f0a79fdf2` |
 | `soil_moisture_sites25_outputs_2026-11-30.zip` | `f7fd53db18169c384de580c01d63d2fb3c7c7def6334f199c3b281e2c80062c7` |
 
-The inputs archive fills `data/soil_moisture/sites25/observations`, `control`
-and `forecasts`. The outputs archive holds the reported run in
+Unzip the inputs at the repository root. They fill
+`data/soil_moisture/sites25/observations`, `control` and `forecasts`, and the
+archive's `SHA256SUMS` file checks every extracted file:
+
+```bash
+sha256sum soil_moisture_sites25_*.zip
+unzip soil_moisture_sites25_inputs_2026-11-30.zip
+sha256sum -c SHA256SUMS && rm SHA256SUMS
+```
+
+The outputs archive holds the reported run in
 `data/soil_moisture/sites25/forecast_run`, including the Figure 4 and 5
-diagnostics. The earlier `soil_moisture_inputs_2026-11-05.zip` asset contains
-the four-site inputs only. With the 25-site snapshots in place, run:
+diagnostics. The commands below write to that same directory, so unzip the
+archived outputs elsewhere to compare them with a rerun, for example with
+`unzip soil_moisture_sites25_outputs_2026-11-30.zip -d archived`. With the
+inputs in place, run:
 
 ```bash
 uv run --locked --extra research python -m experiments.soil_moisture --offline \
@@ -102,10 +140,22 @@ input hashes and settings.
 ### Archived four-site workflow
 
 The `soil_moisture_inputs_2026-11-05.zip` and
-`soil_moisture_outputs_2026-11-05.zip` release assets document the earlier
-four-site study. Use the runner's default site list with those inputs.
+`soil_moisture_outputs_2026-11-05.zip` assets of
+[release v0.1.0](https://github.com/FBK-OpenIoT/calibrated-wasserstein-drift/releases/tag/v0.1.0)
+document the earlier four-site study. The inputs archive fills `data/tests`
+(observations), `data/soil_moisture/control` and `data/soil_moisture/forecasts`,
+which are the runner's defaults, as is its four-site list.
 `check_soil_moisture_paper.py` verifies that study's printed values, and
-`plot_soil_moisture.py` draws its monitoring figure.
+`plot_soil_moisture.py` draws its monitoring figure:
+
+```bash
+unzip soil_moisture_inputs_2026-11-05.zip
+sha256sum -c SHA256SUMS && rm SHA256SUMS
+uv run --locked --extra research python -m experiments.soil_moisture --offline
+uv run --locked --extra research python -m experiments.check_soil_moisture_paper \
+    --run-dir data/soil_moisture/forecast_run
+uv run --locked --extra research --extra figures python -m experiments.plot_soil_moisture
+```
 
 | Four-site asset | SHA-256 |
 | --- | --- |

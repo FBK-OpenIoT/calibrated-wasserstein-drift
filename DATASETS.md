@@ -32,7 +32,14 @@ The soil-moisture case uses all 25 sites listed in
 [`experiments/soil_sites25.json`](experiments/soil_sites25.json), with cropland
 metadata in [`experiments/soil_sites25_info.json`](experiments/soil_sites25_info.json).
 Sites A through D are the original Italian sites and the standalone runner's
-default. The remaining 21 were selected by `experiments/select_soil_sites.py`.
+default. The remaining 21 were selected by `experiments/select_soil_sites.py`,
+which requires cropland in the
+[ESA WorldCover 2021](https://esa-worldcover.org/) v200 map, read by
+`experiments/worldcover.py`. WorldCover is provided under
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/): © ESA WorldCover
+project 2021 / Contains modified Copernicus Sentinel data (2021) processed by
+ESA WorldCover consortium. The land-cover values in
+`experiments/soil_sites25_info.json` are derived from it.
 
 ### Observations and control
 
@@ -63,7 +70,7 @@ and all episode scoring; otherwise the control must cover every selected site.
 
 ### Forecast variables
 
-Every forecaster uses five forecasted-weather variables:
+The forecaster uses five forecasted-weather variables:
 
 ```text
 forecasted_temperature_2m

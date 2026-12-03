@@ -36,18 +36,29 @@ calibrated-wasserstein-drift/
 │   ├── batch_detectors.py                     # KSWIN / Page-Hinkley that test only at batch ends
 │   ├── ablation_variants.py                   # Detector variants used by the ablation study
 │   ├── benchmark_protocol.py                  # Shared protocol constants (streams, budget, search spaces)
-│   ├── evaluation.py                          # Calibration (Optuna) + test evaluation pipeline
+│   ├── evaluation.py                          # Calibration (Optuna) + test evaluation pipeline, CD-MOA metrics
+│   ├── normalization.py                       # Calibration-median rescaling of squared errors
 │   ├── helper_functions.py                    # Synthetic stream generators, model training, print helpers
 │   └── significance.py                        # Paired significance tests (Wilcoxon, McNemar, Friedman/Nemenyi)
 │
 ├── experiments/                               # Reproducible research workflows
-│   ├── run_all_tests.py                       # Full synthetic-scenario sweep + significance report
-│   ├── severity_sweep.py                      # Detection rate/delay vs. bimodal drift severity
+│   ├── run_all_tests.py                       # Main benchmark: calibration, test results, significance report
+│   ├── cd_moa_table.py                        # CD-MOA metrics from a saved benchmark run
+│   ├── severity_sweep.py                      # Detection rate/delay vs. bimodal mixture separation
+│   ├── ramp_sweep.py                          # Gradual drift: abrupt switches replaced by linear ramps
 │   ├── calibration_robustness.py              # Detection-rate range across independent calibration draws
 │   ├── ablation_study.py                      # Matched-budget ablation of hysteresis, bound and statistic
 │   ├── sensitivity_analysis.py                # Sweeps around the calibrated operating point, with placebo rates
 │   ├── batch_checking.py                      # Main benchmark with residuals arriving in batches
-│   ├── soil_moisture.py                       # Real-data upstream-change case
+│   ├── iqr_diagnostic.py                      # Size of the distance-history IQR when Wasserstein alarms
+│   ├── soil_moisture.py                       # Real-data upstream-change case (soil-moisture runner)
+│   ├── soil_sites25.json                      # The 25 sites of the soil-moisture case
+│   ├── soil_sites25_info.json                 # Country and cropland metadata of those sites
+│   ├── select_soil_sites.py                   # Draws the 21 added cropland sites
+│   ├── worldcover.py                          # Reads ESA WorldCover land-cover classes for site selection
+│   ├── soil_sites_analysis.py                 # Per-site, placebo-date and difference-in-differences analysis
+│   ├── plot_soil_sites_overview.py            # Draws Figure 4 (alarms at the 25 sites)
+│   ├── plot_wasserstein_diagnostics.py        # Draws Figure 5 (Wasserstein detector replayed at four sites)
 │   ├── plot_soil_moisture.py                  # Draws the archived four-site figure
 │   └── check_soil_moisture_paper.py           # Checks the archived four-site study
 │
@@ -59,6 +70,9 @@ calibrated-wasserstein-drift/
 │
 ├── REPRODUCIBILITY.md                         # How to reproduce each result of the paper
 ├── DATASETS.md                                # Data sources, retrieval and preprocessing
+├── CHANGELOG.md                               # Release history
+├── CITATION.cff                               # Citation metadata
+├── CONTRIBUTING.md                            # Development setup and checks
 ├── pyproject.toml                             # Project dependencies and metadata
 └── README.md
 ```
@@ -98,6 +112,9 @@ pip install -e .
 
 # Evaluation pipeline and experiment scripts
 pip install -e ".[research]"
+
+# Soil-case figures as well
+pip install -e ".[research,figures]"
 ```
 
 ### Python Version
@@ -383,12 +400,14 @@ uv sync --locked --extra research
 | Paper section | Command |
 |---------------|---------|
 | Main results, statistical comparisons and selected parameters | `uv run python experiments/run_all_tests.py --rescale` |
+| CD-MOA metrics of the main results | `uv run python experiments/cd_moa_table.py --input data/median_rescaled/test_summary_results.csv` |
 | Mixture-separation sweep | `uv run python experiments/severity_sweep.py --rescale` |
 | Gradual drift | `uv run python experiments/ramp_sweep.py --rescale --ramp-lengths 100 250 500 1000 2000 3000 4000` |
 | Repeated calibration | `uv run python experiments/calibration_robustness.py` |
 | Ablations at a matched false-alarm budget | `uv run python experiments/ablation_study.py` |
 | Hyperparameter and noise sensitivity | `uv run python experiments/sensitivity_analysis.py` |
 | Residuals arriving in batches | `uv run python experiments/batch_checking.py --all --rescale` |
+| Repeated calibration in batches | [One `calibration_robustness.py --batch-size B` run per batch size](REPRODUCIBILITY.md#synthetic-experiments) |
 | Soil-moisture case at 25 sites | [Offline XGBoost run, analysis and figure commands](REPRODUCIBILITY.md#soil-moisture-case) |
 
 Use the commands as listed. The main, severity, ramp and batch experiments
@@ -413,14 +432,15 @@ detector subset, normalization mode, dataset scales and significance reference
 (ADWIN for an ADWIN/PH-only run).
 
 Each script prints a Markdown report to standard output and writes its results
-(CSVs, and HTML plots where applicable) to `data/`, which is created on demand
+(CSVs, and HTML plots where applicable) under `data/`, which is created on demand
 and is gitignored. The main and batch benchmarks additionally write
 scenario-level and overall summaries, the selected calibration rows, and a JSON
 provenance manifest containing the Git commit SHA, dirty-tree flag, protocol
 configuration, and output inventory.
 
 `batch_checking.py --batch-size B` runs a single batch size (1, 10, 50 or 100)
-and writes to `data/batch_checking/batch_<B>/`, so the four runs can proceed
+and writes to `data/batch_checking/batch_<B>/` (`data/batch_checking/median_rescaled/batch_<B>/`
+with `--rescale`), so the four runs can proceed
 in parallel; `--summarize` then combines the completed runs. `--all` runs them
 in sequence and summarizes.
 
