@@ -24,6 +24,8 @@ Test evaluation reports detection rate, delay, and false positives for each
 (scenario, algorithm) pair. A stream counts as detected only when an alarm falls
 within a fixed horizon after the drift; the chance level of that criterion is
 measured on held-out drift-free streams (the placebo detection rate).
+The CD-MOA metrics (MTFA, MTD, MDR, MTR; Bifet et al., 2013) are reported
+alongside, with MTFA measured on the same held-out drift-free streams.
 """
 
 from __future__ import annotations
@@ -1108,6 +1110,98 @@ def _delay_summary(
     }
 
 
+CD_MOA_METRICS = ("mtfa", "mtfa_lower_bound", "mtd", "mdr", "mtr", "mtr_lower_bound")
+_CD_MOA_INPUTS = (
+    "null_n_false_alarms",
+    "null_active_samples",
+    "null_poisson_ucb_per_1000",
+    "detection_rate",
+    "mean_first_delay_raw",
+)
+
+
+def cd_moa_metrics(
+    *,
+    false_alarms: int,
+    exposure_samples: int,
+    detection_rate: float,
+    mean_delay: float,
+    false_alarm_ucb_per_1000: float = np.nan,
+) -> dict:
+    """CD-MOA change-detection metrics (Bifet et al., 2013) in samples.
+
+    - ``mtfa``: mean time between false alarms on drift-free data,
+      ``exposure_samples / false_alarms`` (``inf`` with no false alarm, NaN
+      without exposure). It is the empirical counterpart of ARL0.
+    - ``mtfa_lower_bound``: ``1000 / false_alarm_ucb_per_1000``, the MTFA
+      implied by the one-sided Poisson upper bound of the false-alarm rate.
+      It stays finite when no false alarm is observed.
+    - ``mtd``: mean time to detection over the detected changes.
+    - ``mdr``: missed detection rate, ``1 - detection_rate``. A change counts as
+      detected under the benchmark's horizon criterion.
+    - ``mtr``: mean time ratio, ``mtfa / mtd * (1 - mdr)``; higher is better.
+      It is 0 when no change is detected, and ``inf`` when ``mtfa`` is
+      infinite or ``mtd`` is 0. ``mtr_lower_bound`` uses ``mtfa_lower_bound``.
+    """
+    mdr = 1.0 - float(detection_rate)
+    if exposure_samples and exposure_samples > 0:
+        mtfa = exposure_samples / false_alarms if false_alarms > 0 else np.inf
+    else:
+        mtfa = np.nan
+    ucb = float(false_alarm_ucb_per_1000)
+    mtfa_lower = 1000.0 / ucb if np.isfinite(ucb) and ucb > 0 else np.nan
+    mtd = float(mean_delay) if detection_rate > 0 else np.nan
+
+    def ratio(time_between_false_alarms: float) -> float:
+        if np.isnan(time_between_false_alarms):
+            return np.nan
+        if detection_rate == 0:
+            return 0.0
+        if np.isnan(mtd):
+            return np.nan
+        if mtd == 0:
+            return np.inf
+        return time_between_false_alarms / mtd * (1.0 - mdr)
+
+    return {
+        "mtfa": mtfa,
+        "mtfa_lower_bound": mtfa_lower,
+        "mtd": mtd,
+        "mdr": mdr,
+        "mtr": ratio(mtfa),
+        "mtr_lower_bound": ratio(mtfa_lower),
+    }
+
+
+def _cd_moa_from_row(row: dict) -> dict:
+    """CD-MOA metrics of one test-results row; MTFA comes from the null audit."""
+    return cd_moa_metrics(
+        false_alarms=row["null_n_false_alarms"],
+        exposure_samples=row["null_active_samples"],
+        detection_rate=row["detection_rate"],
+        mean_delay=row["mean_first_delay_raw"],
+        false_alarm_ucb_per_1000=row["null_poisson_ucb_per_1000"],
+    )
+
+
+def add_cd_moa_metrics(results: pd.DataFrame) -> pd.DataFrame:
+    """Return a copy of test results with the CD-MOA columns (see :func:`cd_moa_metrics`).
+
+    Works on fresh or saved results (e.g. ``test_summary_results.csv``), since
+    it only needs the null-audit counts, the detection rate and the unmasked
+    mean delay. MTFA is measured on the held-out drift-free streams, so rows
+    evaluated without null streams get NaN MTFA and MTR.
+    """
+    missing = set(_CD_MOA_INPUTS) - set(results.columns)
+    if missing:
+        raise ValueError(f"Cannot compute CD-MOA metrics; missing columns: {sorted(missing)}")
+    out = results.copy()
+    metrics = [_cd_moa_from_row(row) for row in results.to_dict("records")]
+    for name in CD_MOA_METRICS:
+        out[name] = [m[name] for m in metrics]
+    return out
+
+
 def _as_list_of_streams(streams) -> list:
     """Normalise a single stream or collection of streams to a list of 1-D arrays."""
     try:
@@ -1432,6 +1526,7 @@ def evaluate_with_params(
                 "n_streams_detected": len(fd),
                 **null_audits[algo_name],
             })
+            test_rows[-1].update(_cd_moa_from_row(test_rows[-1]))
 
     if verbose:
         current_scenario = None
@@ -1638,6 +1733,7 @@ def evaluate_fixed_detector(
             "placebo_n_streams": len(placebo),
             **audit,
         })
+        rows[-1].update(_cd_moa_from_row(rows[-1]))
     return rows
 
 

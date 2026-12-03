@@ -1,6 +1,8 @@
-"""Run the real upstream-change soil case (paper Section 'Real-World Soil-Moisture Case').
+"""Run the real upstream-change soil case. Pass --sites-file experiments/soil_sites25.json
+for the 25-site study. The default site list is the original four sites.
 
 From the repository root: uv run --extra research python -m experiments.soil_moisture
+The monitored residuals come from a day-ahead XGBoost forecaster, as in the paper.
 Missing inputs are downloaded from Open-Meteo, including observations, all five
 forecast variables and the ERA5-Land control. No local dataset is required.
 See DATASETS.md for the input contract.
@@ -66,6 +68,10 @@ UPGRADE = pd.Timestamp("2024-11-12")
 BUDGET = 2.38
 HORIZON = 42
 ARCHIVE = "https://archive-api.open-meteo.com/v1/archive"
+FORECASTERS = ("xgboost",)
+XGBOOST_PARAMS = dict(n_estimators=100, max_depth=5, learning_rate=0.05,
+                      objective="reg:squarederror", random_state=42, n_jobs=1)
+OUTPUT_DIR = Path("data/soil_moisture/forecast_run")
 
 
 def request_json(url: str) -> dict:
@@ -339,17 +345,27 @@ def day_ahead_problem(daily: pd.DataFrame, weather: list[str]):
     return features, daily[TARGET]
 
 
-def fit_residuals(daily: pd.DataFrame, weather: list[str]):
+def fit_residuals(daily: pd.DataFrame, weather: list[str], forecaster: str = "xgboost"):
+    if forecaster not in FORECASTERS:
+        raise ValueError(f"Unknown forecaster {forecaster!r}; expected one of {FORECASTERS}")
+    training = daily.index.year == 2020
     features, outcomes = day_ahead_problem(daily, weather)
-    model = XGBRegressor(n_estimators=100, max_depth=5, learning_rate=0.05,
-                         objective="reg:squarederror", random_state=42, n_jobs=1)
-    training = features.index.year == 2020
+    model = XGBRegressor(**XGBOOST_PARAMS)
     model.fit(features.loc[training], outcomes.loc[training])
-    result = pd.DataFrame({"observed": outcomes, "prediction": model.predict(features)})
+    predictions, names = model.predict(features), list(features.columns)
+    result = pd.DataFrame({"observed": outcomes, "prediction": predictions})
     result["squared_error"] = (result["prediction"] - result["observed"]) ** 2
     result["split"] = np.where(result.index.year == 2020, "training",
                                np.where(result.index.year <= 2022, "calibration", "monitoring"))
-    return model, result.loc[:MONITOR_END], list(features.columns)
+    result = result.loc[:MONITOR_END]
+    if not np.isfinite(result.loc["2021":, "squared_error"]).all():
+        raise ValueError(f"{forecaster}: non-finite predictions on calibration or monitoring days")
+    return model, result, names
+
+
+def save_forecaster(model: XGBRegressor, stem: Path) -> None:
+    """Save an XGBoost model as JSON."""
+    model.save_model(stem.with_suffix(".json"))
 
 
 def define_episodes(gaps: dict[str, pd.Series], smoothing: int = 30, percentile: float = 1):
@@ -461,7 +477,23 @@ def input_record(path: Path):
     return dict(path=str(path), sha256=hashlib.sha256(path.read_bytes()).hexdigest())
 
 
+def forecaster_params(forecaster: str) -> dict:
+    return dict(XGBOOST_PARAMS)
+
+
+def load_sites(path: Path) -> dict:
+    """Read ``{key: [name, latitude, longitude]}`` from JSON (default: the original four sites)."""
+    raw = json.loads(Path(path).read_text(encoding="utf-8"))
+    if not raw:
+        raise ValueError(f"{path}: no sites")
+    return {str(key): (str(name), float(lat), float(lon)) for key, (name, lat, lon) in raw.items()}
+
+
 def run(args):
+    if args.sites_file is not None:
+        sites = load_sites(args.sites_file)
+        SITES.clear()
+        SITES.update(sites)
     output = args.output_dir
     output.mkdir(parents=True, exist_ok=True)
     hourly, weather, controls, inputs, deviations, forecast_sources = {}, {}, {}, [], [], {}
@@ -486,12 +518,12 @@ def run(args):
             controls[site] = read_hourly(control_path)
             control_sources[site] = record_source(control_path, inputs)
     if controls and len(controls) != len(SITES):
-        raise ValueError("ERA5-Land control must cover all four sites; use --download-control")
+        raise ValueError("ERA5-Land control must cover every site; use --download-control")
     if not controls:
         deviations.append("ERA5-Land control disabled with --no-control: control monitoring, "
                           "target-gap episodes and scoring sensitivity are skipped.")
     if len({tuple(columns) for columns in weather.values()}) != 1:
-        raise ValueError("All four sites must use the same weather columns")
+        raise ValueError("All sites must use the same weather columns")
     for message in deviations:
         warnings.warn(message, stacklevel=2)
 
@@ -519,8 +551,8 @@ def run(args):
                     "without a provenance sidecar are recorded as local snapshots.",
                     versions={name: version(name) for name in
                               ("numpy", "scipy", "pandas", "river", "xgboost", "optuna")},
-                    model_params=dict(n_estimators=100, max_depth=5, learning_rate=0.05,
-                                      objective="reg:squarederror", random_state=42, n_jobs=1),
+                    forecaster=args.forecaster,
+                    model_params=forecaster_params(args.forecaster),
                     training_initial_lags="First two days retain missing pre-2020 lags for XGBoost",
                     targets={})
     (output / "metadata.json").write_text(json.dumps(metadata, indent=2), encoding="utf-8")
@@ -531,11 +563,11 @@ def run(args):
                 daily_means(controls[site], [TARGET])
         metadata["status"] = "inputs_ready"
         (output / "metadata.json").write_text(json.dumps(metadata, indent=2), encoding="utf-8")
-        print(f"All four sites have 15 regressors; input manifest saved to {output}")
+        print(f"All {len(SITES)} sites have 15 regressors; input manifest saved to {output}")
         return None
     all_sites, all_alarms, daily_targets = [], [], {}
     for target in (["ifs", "era5_land"] if controls else ["ifs"]):
-        print(f"\nFitting four fixed 2020 forecasters: {target}", flush=True)
+        print(f"\nFitting {len(SITES)} fixed 2020 {args.forecaster} forecasters: {target}", flush=True)
         residuals, daily_targets[target], features = {}, {}, {}
         for site, frame in hourly.items():
             source = frame.copy()
@@ -543,8 +575,9 @@ def run(args):
                 source[TARGET] = controls[site][TARGET]
             daily = daily_means(source, [TARGET, *weather[site]])
             daily_targets[target][site] = daily[TARGET]
-            model, residuals[site], features[site] = fit_residuals(daily, weather[site])
-            model.save_model(output / f"{target}_{site}_model.json")
+            model, residuals[site], features[site] = fit_residuals(
+                daily, weather[site], args.forecaster)
+            save_forecaster(model, output / f"{target}_{site}_model")
         calibration = [frame.loc["2021":"2022", "squared_error"].to_numpy()
                        for frame in residuals.values()]
         if any(len(stream) != 730 for stream in calibration):
@@ -624,15 +657,22 @@ def parse_args(argv=None):
     parser.add_argument("--offline", action="store_true", help="Use local/cached inputs; never download")
     parser.add_argument("--prepare-only", action="store_true", help="Prepare and validate inputs, then stop")
     parser.add_argument("--control-dir", type=Path, default=Path("data/soil_moisture/control"))
+    parser.add_argument("--sites-file", type=Path,
+                        help="JSON {key: [name, latitude, longitude]} replacing the original four sites")
     control = parser.add_mutually_exclusive_group()
     control.add_argument("--download-control", action="store_true", dest="download_control",
                          help="Download missing ERA5-Land inputs (default)")
     control.add_argument("--no-control", action="store_false", dest="download_control",
                          help="Explicitly skip the ERA5-Land control and episode scoring")
     parser.set_defaults(download_control=True)
-    parser.add_argument("--output-dir", type=Path, default=Path("data/soil_moisture/forecast_run"))
+    parser.add_argument("--forecaster", choices=FORECASTERS, default="xgboost",
+                        help="Day-ahead model whose residuals are monitored (xgboost, as in "
+                        "the paper)")
+    parser.add_argument("--output-dir", type=Path, default=OUTPUT_DIR,
+                        help="Default: data/soil_moisture/forecast_run")
     parser.add_argument("--n-trials", type=int, default=N_OPTUNA_TRIALS)
-    parser.add_argument("--seed", type=int, default=OPTUNA_SEED)
+    parser.add_argument("--seed", type=int, default=OPTUNA_SEED,
+                        help="Optuna sampler seed for the detector calibration")
     parser.add_argument("--widening-rounds", type=int, default=CALIBRATION_WIDENING_ROUNDS)
     parser.add_argument("--budget", type=float, default=BUDGET,
                         help="False-alarm budget per 1,000 days (default: the paper's 2.38)")

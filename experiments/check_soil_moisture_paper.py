@@ -1,9 +1,9 @@
-"""Compare a completed soil run with the values printed in the paper.
+"""Check a completed run against the archived four-site soil study.
 
 Run from the repository root with --run-dir and optionally --output. This reads
 outputs only; it never changes data, parameters or detector results. Exit codes:
 0 = all compared values agree, 1 = numerical differences, 2 = invalid inputs.
-The paper's soil case uses the archived inputs retrieved on 5 November 2026;
+The four-site study uses archived inputs retrieved on 5 November 2026;
 see REPRODUCIBILITY.md.
 """
 
@@ -14,8 +14,8 @@ import csv
 from pathlib import Path
 
 
-# Values printed in Tables 7--9 and G.1 and Appendix G of the paper. Numeric
-# strings keep the paper's precision; integers require exact counts.
+# Values printed in Tables 7--9 and G.1 and Appendix G of the four-site study.
+# Numeric strings preserve printed precision. Integers require exact counts.
 MONITORING = {
     ("ifs", "wasserstein"): (1, 3, "0.45", "1.81", "0.21", 2, 2),
     ("ifs", "kswin"): (0, 6, "0.00", "3.62", "0.003", 3, 3),
@@ -159,7 +159,7 @@ def main():
             writer.writeheader()
             writer.writerows(checks)
     differences = sum(not row["agrees"] for row in checks)
-    print(f"Compared {len(checks)} printed values/claims; {differences} differ. "
+    print(f"Compared {len(checks)} values from the archived four-site study; {differences} differ. "
           "See REPRODUCIBILITY.md.")
     raise SystemExit(1 if differences else 0)
 

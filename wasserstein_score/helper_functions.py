@@ -137,11 +137,27 @@ def held_out_null_streams(generator, n_streams, **kwargs):
     return X_null, y_null
 
 
+def ramp_weights(n, drift_at, ramp_length=0):
+    """Post-drift weight a_t of each sample: 0 before ``drift_at``, then a
+    linear ramp reaching 1 at ``drift_at + ramp_length``. ``ramp_length=0``
+    gives the abrupt switch at ``drift_at``."""
+    if ramp_length < 0:
+        raise ValueError("ramp_length must be non-negative")
+    t = np.arange(n)
+    if ramp_length == 0:
+        return (t >= drift_at).astype(float)
+    return np.clip((t - drift_at) / ramp_length, 0.0, 1.0)
+
+
 def abrupt_linear_drift_stream(
     n, drift_at, n_features=10, noise=0.2,
     n_test_streams=5, n_calibrations_streams=10, n_training_streams=1,
-    scenario_name='abrupt', calibration_seed_base=None,
+    scenario_name='abrupt', calibration_seed_base=None, ramp_length=0,
 ):
+    # ramp_length > 0 replaces the switch from w1 to w2 at drift_at with a
+    # linear blend over ramp_length samples (gradual drift). It only enters the
+    # post-drift test branch: weights, training, calibration and every seed are
+    # those of the abrupt stream.
     # One shared weight vector defines the pre-drift DGP for ALL splits.
     # Drawn from a dedicated RNG that nothing else touches.
     rng_weights = np.random.default_rng(0)
@@ -173,10 +189,14 @@ def abrupt_linear_drift_stream(
         rng_t = np.random.default_rng(seed)
         X = rng_t.uniform(0, 1, (n, n_features))
         noise_vec = rng_t.normal(0, noise, n)
-        y = np.concatenate([
-            X[:drift_at] @ w1 + noise_vec[:drift_at],
-            X[drift_at:] @ w2 + noise_vec[drift_at:],
-        ])
+        if ramp_length == 0:
+            y = np.concatenate([
+                X[:drift_at] @ w1 + noise_vec[:drift_at],
+                X[drift_at:] @ w2 + noise_vec[drift_at:],
+            ])
+        else:
+            a = ramp_weights(n, drift_at, ramp_length)
+            y = (1 - a) * (X @ w1) + a * (X @ w2) + noise_vec
         X_data.append(X)
         y_data.append(y)
 
@@ -186,8 +206,11 @@ def abrupt_linear_drift_stream(
 def friedman_f1_f2_switch(
     n, drift_at, noise=0.1,
     n_test_streams=5, n_calibrations_streams=10, n_training_streams=1,
-    scenario_name='abrupt', calibration_seed_base=None,
+    scenario_name='abrupt', calibration_seed_base=None, ramp_length=0,
 ):
+    # ramp_length > 0 blends f1 into f2 linearly over ramp_length samples
+    # instead of switching at drift_at (gradual drift); only the post-drift
+    # test branch changes.
     def f1(X):
         return (
             10 * np.sin(np.pi * X[:, 0] * X[:, 1])
@@ -235,11 +258,15 @@ def friedman_f1_f2_switch(
         rng_t = np.random.default_rng(seed)
         rng_t_noise = np.random.default_rng(seed + 2000)
         X = rng_t.uniform(0, 1, (n, n_features))
-        y = np.where(
-            np.arange(n) < drift_at,
-            f1(X),
-            f2(X),
-        )
+        if ramp_length == 0:
+            y = np.where(
+                np.arange(n) < drift_at,
+                f1(X),
+                f2(X),
+            )
+        else:
+            a = ramp_weights(n, drift_at, ramp_length)
+            y = (1 - a) * f1(X) + a * f2(X)
         y += rng_t_noise.normal(0, noise, n)
         X_data.append(X)
         y_data.append(y)

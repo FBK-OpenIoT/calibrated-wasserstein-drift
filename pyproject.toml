@@ -1,6 +1,6 @@
 [project]
 name = "concept-drift"
-version = "0.1.0"
+version = "0.2.0"
 description = "Wasserstein-distance concept drift detection for streaming and time-series data"
 readme = "README.md"
 requires-python = ">=3.11,<3.14"

@@ -1,0 +1,152 @@
+{
+  "A": {
+    "country": "IT",
+    "origin": "paper",
+    "worldcover_class": 10,
+    "cropland_share_1km": 0.033
+  },
+  "B": {
+    "country": "IT",
+    "origin": "paper",
+    "worldcover_class": 40,
+    "cropland_share_1km": 0.99
+  },
+  "C": {
+    "country": "IT",
+    "origin": "paper",
+    "worldcover_class": 40,
+    "cropland_share_1km": 1.0
+  },
+  "D": {
+    "country": "IT",
+    "origin": "paper",
+    "worldcover_class": 30,
+    "cropland_share_1km": 0.002
+  },
+  "E": {
+    "country": "GB",
+    "origin": "random",
+    "worldcover_class": 40,
+    "cropland_share_1km": 0.986
+  },
+  "F": {
+    "country": "FR",
+    "origin": "random",
+    "worldcover_class": 40,
+    "cropland_share_1km": 0.883
+  },
+  "G": {
+    "country": "CH",
+    "origin": "random",
+    "worldcover_class": 40,
+    "cropland_share_1km": 0.549
+  },
+  "H": {
+    "country": "FR",
+    "origin": "random",
+    "worldcover_class": 40,
+    "cropland_share_1km": 0.999
+  },
+  "I": {
+    "country": "ES",
+    "origin": "random",
+    "worldcover_class": 40,
+    "cropland_share_1km": 0.803
+  },
+  "J": {
+    "country": "FR",
+    "origin": "random",
+    "worldcover_class": 40,
+    "cropland_share_1km": 0.748
+  },
+  "K": {
+    "country": "FR",
+    "origin": "random",
+    "worldcover_class": 40,
+    "cropland_share_1km": 0.902
+  },
+  "L": {
+    "country": "GB",
+    "origin": "random",
+    "worldcover_class": 40,
+    "cropland_share_1km": 0.666
+  },
+  "M": {
+    "country": "GB",
+    "origin": "random",
+    "worldcover_class": 40,
+    "cropland_share_1km": 0.586
+  },
+  "N": {
+    "country": "IT",
+    "origin": "random",
+    "worldcover_class": 40,
+    "cropland_share_1km": 0.803
+  },
+  "O": {
+    "country": "ES",
+    "origin": "random",
+    "worldcover_class": 40,
+    "cropland_share_1km": 0.602
+  },
+  "P": {
+    "country": "FR",
+    "origin": "random",
+    "worldcover_class": 40,
+    "cropland_share_1km": 0.57
+  },
+  "Q": {
+    "country": "ES",
+    "origin": "random",
+    "worldcover_class": 40,
+    "cropland_share_1km": 0.535
+  },
+  "R": {
+    "country": "BE",
+    "origin": "random",
+    "worldcover_class": 40,
+    "cropland_share_1km": 0.942
+  },
+  "S": {
+    "country": "ES",
+    "origin": "random",
+    "worldcover_class": 40,
+    "cropland_share_1km": 0.994
+  },
+  "T": {
+    "country": "FR",
+    "origin": "random",
+    "worldcover_class": 40,
+    "cropland_share_1km": 0.664
+  },
+  "U": {
+    "country": "ES",
+    "origin": "random",
+    "worldcover_class": 40,
+    "cropland_share_1km": 0.941
+  },
+  "V": {
+    "country": "FR",
+    "origin": "random",
+    "worldcover_class": 40,
+    "cropland_share_1km": 0.734
+  },
+  "W": {
+    "country": "FR",
+    "origin": "random",
+    "worldcover_class": 40,
+    "cropland_share_1km": 0.575
+  },
+  "X": {
+    "country": "ES",
+    "origin": "random",
+    "worldcover_class": 40,
+    "cropland_share_1km": 0.762
+  },
+  "Y": {
+    "country": "FR",
+    "origin": "random",
+    "worldcover_class": 40,
+    "cropland_share_1km": 0.659
+  }
+}

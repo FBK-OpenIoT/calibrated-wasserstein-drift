@@ -1,4 +1,5 @@
-"""Draw the soil-case monitoring figure (paper Figure 4) from a completed run.
+"""Draw the archived four-site study's monitoring figure from a completed run.
+Use plot_soil_sites_overview for Figure 4 of the 25-site study.
 
 From the repository root:
     uv run --extra research --extra figures python -m experiments.plot_soil_moisture \
@@ -31,7 +32,7 @@ TICK_ROW, TICK_HEIGHT = 0.055, 0.045
 
 
 def coordinate(value: float) -> str:
-    """Two decimals, rounding halves up as in the paper (11.985 -> 11.99)."""
+    """Two decimals, rounding halves up for the site labels (11.985 -> 11.99)."""
     return str(Decimal(str(value)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
 
 

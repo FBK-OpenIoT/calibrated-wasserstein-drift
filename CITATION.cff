@@ -4,7 +4,7 @@ message: >-
   the accompanying paper listed in the README.
 type: software
 title: calibrated-wasserstein-drift
-version: 0.1.0
+version: 0.2.0
 authors:
   - family-names: Grazieschi
     given-names: Paolo

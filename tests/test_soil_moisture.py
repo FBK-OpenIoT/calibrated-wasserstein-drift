@@ -327,3 +327,16 @@ def test_monitor_preserves_continuous_stream_and_warmup_exposure(monkeypatch):
     assert rows[0]["post_exposure"] == 414
     assert all(row["pre_alarms"] == row["post_alarms"] == 1 for row in rows)
     assert alarms[1]["date"] == soil.UPGRADE
+
+
+def test_unknown_forecaster_is_rejected():
+    with pytest.raises(ValueError, match="Unknown forecaster"):
+        soil.fit_residuals(pd.DataFrame(), ["rain"], "transformer")
+
+
+def test_xgboost_is_the_default_forecaster():
+    args = soil.parse_args([])
+    assert args.forecaster == "xgboost"
+    assert args.output_dir == soil.OUTPUT_DIR
+    assert soil.parse_args(["--output-dir", "x"]).output_dir.name == "x"
+    assert soil.forecaster_params("xgboost") == soil.XGBOOST_PARAMS

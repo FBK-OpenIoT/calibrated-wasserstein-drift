@@ -33,9 +33,11 @@ tmp/
 # Jupyter
 .ipynb_checkpoints/
 
-# Local editor settings
+# Local editor and agent settings
 .vscode/
 .idea/
+.claude/
+.codex/
 
 # Local logs
 logs/
@@ -48,3 +50,14 @@ Thumbs.db
 # Paper drafts kept local-only
 work/
 results/
+# LaTeX build artifacts in paper working copies
+paper/**/*.aux
+paper/**/*.fdb_latexmk
+paper/**/*.fls
+paper/**/*.out
+paper/**/*.spl
+paper/**/*.blg
+paper/**/*.synctex.gz
+
+# Fresh experiment runs
+runs/

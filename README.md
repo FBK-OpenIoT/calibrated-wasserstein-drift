@@ -7,7 +7,7 @@ The code includes the detector, synthetic calibration and benchmark workflows, a
 **Reproducing the paper** (details in [REPRODUCIBILITY.md](REPRODUCIBILITY.md)):
 
 - **Synthetic experiments** (Sections 5–6, Appendices B–F): the workflows in `experiments/` produced the reported results, with the seeds and settings in `wasserstein_score/benchmark_protocol.py`.
-- **Soil-moisture case** (Section 7, Appendix G, Figure 4): the paper's results come from Open-Meteo series retrieved on 5 November 2026 and released as `soil_moisture_inputs_2026-11-05.zip`. With those inputs, `experiments/soil_moisture.py` regenerates every value checked by `experiments/check_soil_moisture_paper.py`, and `experiments/plot_soil_moisture.py` draws Figure 4.
+- **Soil-moisture case** (Section 7, Appendix G, Figures 4 and 5) uses the 25-site XGBoost run. See the [soil reproduction workflow](REPRODUCIBILITY.md#soil-moisture-case) for the site list, input snapshots, analysis and figures.
 
 This repository is distributed under the [BSD 3-Clause licence](LICENSE).
 
@@ -48,8 +48,8 @@ calibrated-wasserstein-drift/
 │   ├── sensitivity_analysis.py                # Sweeps around the calibrated operating point, with placebo rates
 │   ├── batch_checking.py                      # Main benchmark with residuals arriving in batches
 │   ├── soil_moisture.py                       # Real-data upstream-change case
-│   ├── plot_soil_moisture.py                  # Draws the soil-case figure (paper Figure 4)
-│   └── check_soil_moisture_paper.py           # Compares a soil run with the paper's printed values
+│   ├── plot_soil_moisture.py                  # Draws the archived four-site figure
+│   └── check_soil_moisture_paper.py           # Checks the archived four-site study
 │
 ├── notebooks/
 │   └── synthetic_drift_scenarios.ipynb        # Interactive walkthrough of synthetic drift scenarios
@@ -320,10 +320,13 @@ Keep audit streams independent of calibration and never select parameters
 using the audit. Increase the null sample and independent recalibrations when
 investigating coverage; retaining the nominal Poisson bound alone is insufficient.
 
-The canonical Wasserstein search space, the starting point of widening, is
-`threshold_drift_score` in `[0, 4]` and `window_size` in `[500, 1000]`. KSWIN searches `window_size` in `[500, 1000]` too: every windowed detector is capped at `MAX_WINDOW_SIZE` (1,000, the detection horizon), and range widening never exceeds it. ADWIN's window is adaptive and Page-Hinkley has none, so the cap does not apply to them. The main benchmark, severity
-sweep, and calibration-robustness experiment all import these bounds and the
-shared stream/sample settings from `wasserstein_score.benchmark_protocol`.
+For the paper's default `largest_admissible` rule, the benchmark tries
+Wasserstein windows from 1,000 down to 500 in steps of 50. For each window it
+computes the lowest threshold that meets the calibration budget within the
+domain `[0, 64]` and keeps the first feasible window. The optional `tpe` mode
+uses `[0, 4]` as its initial threshold search range. KSWIN initially searches
+window sizes in `[500, 1000]`. The settings are shared in
+`wasserstein_score.benchmark_protocol`.
 
 Structural aggressiveness is only a final tie-breaker: lower threshold then
 smaller window for Wasserstein under `"tpe"`, higher `delta` for ADWIN, higher `alpha` for
@@ -379,63 +382,23 @@ uv sync --locked --extra research
 
 | Paper section | Command |
 |---------------|---------|
-| Main results (coverage, speed, alarm behaviour), statistical comparisons, selected parameters | `uv run python experiments/run_all_tests.py` |
-| Mixture-separation sweep | `uv run python experiments/severity_sweep.py` |
+| Main results, statistical comparisons and selected parameters | `uv run python experiments/run_all_tests.py --rescale` |
+| Mixture-separation sweep | `uv run python experiments/severity_sweep.py --rescale` |
+| Gradual drift | `uv run python experiments/ramp_sweep.py --rescale --ramp-lengths 100 250 500 1000 2000 3000 4000` |
 | Repeated calibration | `uv run python experiments/calibration_robustness.py` |
 | Ablations at a matched false-alarm budget | `uv run python experiments/ablation_study.py` |
 | Hyperparameter and noise sensitivity | `uv run python experiments/sensitivity_analysis.py` |
-| Residuals arriving in batches | `uv run python experiments/batch_checking.py --all` |
-| Soil-moisture upstream-change case | `uv run --extra research python -m experiments.soil_moisture` |
+| Residuals arriving in batches | `uv run python experiments/batch_checking.py --all --rescale` |
+| Soil-moisture case at 25 sites | [Offline XGBoost run, analysis and figure commands](REPRODUCIBILITY.md#soil-moisture-case) |
 
-To reproduce the paper's synthetic numbers, add `--rescale` to the main
-benchmark, mixture-separation sweep and batch commands. The paper's results
-come from median-rescaled runs of all four detectors; Wasserstein and KSWIN
-are unaffected by the rescaling. The raw default changes ADWIN and
-Page-Hinkley. See [REPRODUCIBILITY.md](REPRODUCIBILITY.md#synthetic-experiments).
+Use the commands as listed. The main, severity, ramp and batch experiments
+rescale by the calibration median. The repeated calibration, ablation and
+sensitivity experiments use the raw squared errors with Wasserstein or its
+variants.
 
-The soil runner fits one fixed 2020 XGBoost forecaster per site and target,
-calibrates all four detectors jointly across the four 2021–2022 streams, and
-monitors 2023–30 December 2025 without resetting at the November 2024 upgrade.
-It writes calibration trials, selected parameters, daily residuals, dated
-alarms, pooled rates, episode scores and scoring-sensitivity tables under
-`data/soil_moisture/forecast_run/`, with input hashes and provenance in `metadata.json`.
-It works from a clean clone with no data files: missing IFS soil moisture,
-eight observed weather variables, five forecast variables and the ERA5-Land
-control are downloaded automatically for all four sites over 2020–2025.
-Downloads are stored as CSVs, so the default run needs only the research extra.
-The five forecast variables are temperature, relative humidity,
-precipitation, wind speed and reference evapotranspiration (ET₀). It reuses
-local values and automatically downloads missing values from Open-Meteo's
-ECMWF historical-forecast archive. These are stitched short-lead forecasts,
-averaged over the previous day as in the paper; they do not have a fixed
-24-hour lead. Every forecaster uses 15 regressors. `--forecast-dir` supplies
-local forecasts and sets the cache root; `--offline` prevents downloads, and
-`--prepare-only` downloads/validates inputs without running calibration.
-See the input contract in [`DATASETS.md`](DATASETS.md). `--no-control` explicitly skips the control and
-episode scoring. All downloads are cached, interrupted downloads resume, and
-temporary API rate limits are retried.
-
-For a short execution check, add `--n-trials 8 --widening-rounds 0
---output-dir data/soil_moisture/forecast_smoke`. Paper defaults are 40 trials per round,
-seed 42, and up to four widening rounds. Use a distinct output directory for
-each configuration; results in the selected directory are overwritten.
-
-To reproduce the paper's soil numbers exactly, extract the archived inputs
-`soil_moisture_inputs_2026-11-05.zip` (a release asset) at the repository root
-and run offline, so nothing is downloaded. Then compare with the values printed
-in the paper and redraw Figure 4:
-
-```bash
-uv run --extra research python -m experiments.soil_moisture --offline
-uv run python experiments/check_soil_moisture_paper.py --run-dir data/soil_moisture/forecast_run
-uv run --extra research --extra figures python -m experiments.plot_soil_moisture --run-dir data/soil_moisture/forecast_run
-```
-
-The check exits with 0 when all 197 compared values agree and 1 otherwise.
-With the archived inputs it exits with 0. A fresh download may differ if
-Open-Meteo has revised its archives since 5 November 2026; see
-[REPRODUCIBILITY.md](REPRODUCIBILITY.md). `--budget` recalibrates the case at
-another false-alarm budget per 1,000 days.
+The standalone soil runner defaults to the four original sites. Use
+`--sites-file experiments/soil_sites25.json` for the 25-site study. See
+[DATASETS.md](DATASETS.md) for the input contract.
 
 To recalibrate and evaluate only ADWIN and Page-Hinkley with median rescaling:
 
@@ -467,7 +430,7 @@ Optuna seed. It checkpoints after every replicate; pass `--resume` to continue
 an interrupted full run.
 
 The full experiments perform repeated calibration and evaluation across many
-streams and are CPU intensive: the paper's results come from cluster jobs with
+streams and are CPU intensive: the paper's results were computed with
 20 CPUs and a 20-hour limit per script. They use all CPUs available to the process (respecting
 SLURM and cgroup affinity). Start with fewer streams and Optuna trials when
 validating a new environment.

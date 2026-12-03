@@ -20,10 +20,9 @@ N_OPTUNA_TRIALS = 40
 # intended to explain or reproduce its operating points must import these
 # bounds instead of maintaining local defaults.
 #
-# threshold_drift_score spans the detector's full domain: the drift score is
-# zero inside Tukey's fence, so theta = 0 means "any distance beyond
-# Q3 + 1.5 IQR", and the re-arm rule (score back to zero) keeps a valid
-# hysteresis dead band for every theta >= 0.
+# The threshold range below is the initial range for the optional TPE search.
+# The default largest-admissible rule computes the threshold in [0, 64].
+# A threshold of zero still requires the distance to exceed Tukey's fence.
 #
 # Every windowed detector (Wasserstein, KSWIN) is capped at MAX_WINDOW_SIZE,
 # equal to DETECTION_HORIZON, both in its search range and as the limit of

@@ -28,19 +28,18 @@ field measurement. The intervention date is 12 November 2024, the
 Open-Meteo data are provided under [CC BY 4.0](https://open-meteo.com/en/licence),
 with attribution to Open-Meteo and the underlying ECMWF/Copernicus products.
 
-| Site | Latitude | Longitude |
-|------|----------|-----------|
-| A | 42.9415 | 11.985 |
-| B | 44.7153 | 7.7105 |
-| C | 45.2835 | 8.287 |
-| D | 46.245002 | 11.164803 |
+The soil-moisture case uses all 25 sites listed in
+[`experiments/soil_sites25.json`](experiments/soil_sites25.json), with cropland
+metadata in [`experiments/soil_sites25_info.json`](experiments/soil_sites25_info.json).
+Sites A through D are the original Italian sites and the standalone runner's
+default. The remaining 21 were selected by `experiments/select_soil_sites.py`.
 
 ### Observations and control
 
 For each site, the runner downloads IFS soil moisture and eight observed
 weather variables from the historical archive with `models=ecmwf_ifs`, the
-coordinates above and UTC hourly data for 2020–2025. It saves `A.csv` through
-`D.csv` under `--data-dir` (default `data/tests`), caches the raw yearly JSON
+coordinates from the site list and UTC hourly data from 2020 through 2025.
+It saves one CSV per site, named for its site key, under `--data-dir` (default `data/tests`), caches the raw yearly JSON
 responses, and writes `.provenance.json` sidecars with the request URLs,
 retrieval dates and raw-file hashes. Existing files are reused. Each
 observation file contains `datetime`, `soil_moisture_0_to_7cm`, and these eight
@@ -60,7 +59,7 @@ The ERA5-Land control is retrieved in the same way with `models=era5_land` and
 `hourly=soil_moisture_0_to_7cm`, and saved under `--control-dir` (default
 `data/soil_moisture/control`). Control CSVs can also be supplied manually and
 need only `datetime` and the target column. `--no-control` disables the control
-and all episode scoring; otherwise the control must cover all four sites.
+and all episode scoring; otherwise the control must cover every selected site.
 
 ### Forecast variables
 
@@ -80,7 +79,7 @@ temperatures, km/h wind and mm precipitation, one request per year. Validated
 CSVs and their `.provenance.json` sidecars are saved under
 `data/soil_moisture/forecasts/ecmwf_ifs/` (or `<forecast-dir>/ecmwf_ifs/`).
 Local forecast files with these columns at hourly UTC forecast valid time can
-be supplied as `A.csv` through `D.csv` under `--forecast-dir`; downloads fill
+be supplied as one CSV per site under `--forecast-dir`; downloads fill
 any gaps.
 
 The Historical Forecast API joins short-lead ECMWF IFS forecasts into a
@@ -99,7 +98,7 @@ left to XGBoost's missing-value handling. Models remain fixed. The ERA5-Land
 control changes the target and target lags while keeping the same weather
 regressors; its models and detector calibration are fitted separately.
 
-The four 730-day 2021–2022 squared-error streams are pooled to fit one median
+For the 25-site study, the 25 730-day 2021–2022 squared-error streams are pooled to fit one median
 scale per target, fixed for every detector and all monitoring days. Calibration
 uses the shared 95% Poisson working-model bound with a budget of 2.38 alarms per
 1,000 days. Wasserstein takes the largest admissible window and solves its
@@ -130,30 +129,13 @@ reports the one-sided binomial and two-sided Fisher count comparisons.
 
 ### Running and outputs
 
-```bash
-uv run --extra research python -m experiments.soil_moisture
-```
-
-This works from a clean clone with no `data/` directory and downloads all
-three input products for the four sites. Add `--offline` to prohibit network
-access; a missing input then causes an error. `--prepare-only` downloads and
-validates the inputs without training or calibration. `--budget` changes the
-false-alarm budget per 1,000 days (default 2.38). For a quick run use
-`--n-trials 8 --widening-rounds 0 --output-dir data/soil_moisture/forecast_smoke`.
-Downloads are cached per site and year, so interrupted runs resume; temporary
-HTTP 429 and server errors are retried.
-
-The paper's soil results use the inputs retrieved on 5 November 2026, archived
-as the release asset `soil_moisture_inputs_2026-11-05.zip`. Extract it at the
-repository root, which places every file at its default path under `data/`, and
-add `--offline` so the run uses exactly those files. The asset's `SHA256SUMS`
-lists every file's hash. Fresh downloads can differ if Open-Meteo revises its
-archives. Figure 4 is drawn from a completed run with
-
-```bash
-uv run --extra research --extra figures python -m experiments.plot_soil_moisture \
-    --run-dir data/soil_moisture/forecast_run
-```
+Use the [25-site reproduction workflow](REPRODUCIBILITY.md#soil-moisture-case).
+The manuscript's snapshots were retrieved on 5 November 2026 for sites A
+through D and 30 November 2026 for sites E through Y. With `--offline`, a
+missing input causes an error. `--prepare-only` downloads or validates inputs
+without fitting models or calibrating detectors. Downloads are cached per site
+and year, and temporary HTTP 429 and server errors are retried. Fresh
+downloads may differ from the original snapshots.
 
 Outputs include per-target calibration trials and selections, parameter JSON,
 model files, per-site daily residuals, `alarms.csv`, `site_summary.csv`, pooled
@@ -162,5 +144,5 @@ matching results, and both sensitivity tables. `metadata.json` records input
 SHA-256 hashes, package versions, model and calibration settings, feature names
 and target-specific scales. Results in the selected output directory are
 overwritten; use a different `--output-dir` for each configuration.
-`experiments/check_soil_moisture_paper.py` compares a completed run with the
-values printed in the paper (see [REPRODUCIBILITY.md](REPRODUCIBILITY.md#soil-moisture-case)).
+The four-site release assets and checker are described in the
+[archived workflow](REPRODUCIBILITY.md#archived-four-site-workflow).
