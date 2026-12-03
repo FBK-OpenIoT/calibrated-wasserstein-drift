@@ -4,9 +4,9 @@ All notable changes to this project will be documented in this file. The format
 is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the
 project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [0.2.0]
+## [0.2.0] - 2026-12-03
 
-This release includes the 25-site XGBoost soil-moisture workflow and the scripts for the season-matched analysis and figures. The earlier four-site study is available in release v0.1.0.
+This release includes the 25-site XGBoost soil-moisture workflow and the scripts for the season-matched analysis and figures. Its release assets archive the 25-site input snapshots and the outputs of the reported run. The earlier four-site study is available in release v0.1.0.
 
 ### Added
 

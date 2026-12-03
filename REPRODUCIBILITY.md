@@ -53,10 +53,28 @@ Open-Meteo inputs were retrieved on 5 November 2026 for sites A through D and
 30 November 2026 for sites E through Y. See [DATASETS.md](DATASETS.md) for the
 variables and file format.
 
-Reproducing the manuscript's values requires the original snapshots for all
-25 sites. Place them in the observation, control and forecast directories
-below. The earlier `soil_moisture_inputs_2026-11-05.zip` asset contains the
-four-site inputs only. With the complete snapshots, run:
+Reproducing the manuscript's values requires these original snapshots. Release
+v0.2.0 archives them, together with the outputs of the run reported in the
+paper. Download the two assets from the
+[v0.2.0 release](https://github.com/FBK-OpenIoT/calibrated-wasserstein-drift/releases/tag/v0.2.0),
+check them against the table below, and unzip them at the repository root.
+Each archive has a `SHA256SUMS` file for its contents:
+
+```bash
+unzip soil_moisture_sites25_inputs_2026-11-30.zip
+sha256sum -c SHA256SUMS
+```
+
+| 25-site asset | SHA-256 |
+| --- | --- |
+| `soil_moisture_sites25_inputs_2026-11-30.zip` | `5e072b19d4b3a9607c437e3b38eb7bbe504c19533f27e42af799243f0a79fdf2` |
+| `soil_moisture_sites25_outputs_2026-11-30.zip` | `f7fd53db18169c384de580c01d63d2fb3c7c7def6334f199c3b281e2c80062c7` |
+
+The inputs archive fills `data/soil_moisture/sites25/observations`, `control`
+and `forecasts`. The outputs archive holds the reported run in
+`data/soil_moisture/sites25/forecast_run`, including the Figure 4 and 5
+diagnostics. The earlier `soil_moisture_inputs_2026-11-05.zip` asset contains
+the four-site inputs only. With the 25-site snapshots in place, run:
 
 ```bash
 uv run --locked --extra research python -m experiments.soil_moisture --offline \

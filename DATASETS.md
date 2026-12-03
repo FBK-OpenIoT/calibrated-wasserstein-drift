@@ -131,7 +131,8 @@ reports the one-sided binomial and two-sided Fisher count comparisons.
 
 Use the [25-site reproduction workflow](REPRODUCIBILITY.md#soil-moisture-case).
 The manuscript's snapshots were retrieved on 5 November 2026 for sites A
-through D and 30 November 2026 for sites E through Y. With `--offline`, a
+through D and 30 November 2026 for sites E through Y, and release v0.2.0
+archives them (`soil_moisture_sites25_inputs_2026-11-30.zip`). With `--offline`, a
 missing input causes an error. `--prepare-only` downloads or validates inputs
 without fitting models or calibrating detectors. Downloads are cached per site
 and year, and temporary HTTP 429 and server errors are retried. Fresh

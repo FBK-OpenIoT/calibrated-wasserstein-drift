@@ -5,6 +5,7 @@ message: >-
 type: software
 title: calibrated-wasserstein-drift
 version: 0.2.0
+date-released: 2026-12-03
 authors:
   - family-names: Grazieschi
     given-names: Paolo
