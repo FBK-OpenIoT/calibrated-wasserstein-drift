@@ -25,15 +25,17 @@ This release includes the 25-site XGBoost soil-moisture workflow and the scripts
 - Gradual-drift (linear ramp) scenarios: `ramp_length` in
   `abrupt_linear_drift_stream` and `friedman_f1_f2_switch` (default 0, the
   unchanged abrupt switch), and `experiments/ramp_sweep.py`, which calibrates
-  the detectors once per family on the abrupt scenario and evaluates ramps of
-  100, 250, 500 and 1000 samples with a horizon of the ramp length plus 1000.
+  the detectors once per family on the abrupt scenario and evaluates ramps
+  (100, 250, 500 and 1000 samples by default; the paper adds 2000, 3000 and
+  4000 with `--ramp-lengths`) with a horizon of the ramp length plus 1000.
 - CD-MOA change-detection metrics (Bifet et al., 2013): `mtfa` (mean time
   between false alarms, on the held-out drift-free streams), `mtd`, `mdr`,
   `mtr`, plus `mtfa_lower_bound` and `mtr_lower_bound` from the Poisson upper
   bound, which stay finite when no false alarm is observed. Every test-results
   row of `evaluate_with_params` and `evaluate_fixed_detector` now has them;
   `add_cd_moa_metrics` and `experiments/cd_moa_table.py` compute them for
-  saved runs without rerunning the benchmark.
+  saved runs without rerunning the benchmark. MTD and MTR follow the
+  conditional-delay reporting criterion and are NaN where it fails.
 
 ### Changed
 

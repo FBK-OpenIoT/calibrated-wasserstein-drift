@@ -34,9 +34,10 @@ Use `--rescale` for the main, mixture-separation, gradual-drift and batch
 benchmarks. The scripts apply the calibration-median rescaling to every
 detector. KSWIN uses ranks, and the Wasserstein score is scale-invariant.
 The commands for repeated calibration, ablations and sensitivity use raw
-squared errors, as in the paper's runs.
+squared errors, as in the paper's runs. Install the `research` extra first:
 
 ```bash
+uv sync --locked --extra research
 uv run python experiments/run_all_tests.py --rescale
 uv run python experiments/severity_sweep.py --rescale
 uv run python experiments/ramp_sweep.py --rescale --ramp-lengths 100 250 500 1000 2000 3000 4000
@@ -48,10 +49,17 @@ uv run python experiments/cd_moa_table.py --input data/median_rescaled/test_summ
 ```
 
 `ramp_sweep.py` also evaluates the abrupt scenario, so its output contains
-every row of Table 4, including the abrupt rows (ramp length 0). In Table 2, MTD and MTR
-are reported as n/a where `conditional_delay_reportable` is false in
-`test_summary_results.csv`, the same criterion as for the conditional delays of
-Table 1.
+every row of Table 4, including the abrupt rows (ramp length 0). The paired
+counts behind the text's McNemar comparison of ramp detections come from
+`ramp_sweep_per_stream.csv`.
+
+`cd_moa_table.py` gives the CD-MOA metrics of Table 2. MTD and MTR are n/a (NaN)
+where the conditional-delay reporting criterion of Table 1 fails
+(`conditional_delay_reportable`). The capped delay, flicker and the Wilson
+interval of MDR in Table 2 come from `test_summary_results.csv` of the same run.
+The Friedman mean ranks and Nemenyi comparisons of Appendix C are printed in the
+run's Markdown report rather than saved as a CSV; the Wilcoxon and McNemar
+results are saved as `significance_*.csv`.
 
 Table 7 repeats the Wasserstein calibration on bimodal shift with 20
 calibration draws at each batch size. One run per batch size, each in its own
@@ -64,9 +72,11 @@ for B in 1 10 50 100; do
 done
 ```
 
-The seeds of the 20 draws behind the published table were not archived. Any
-20 seeds give 20 independent calibration draws, so the ranges in a rerun can
-differ slightly from the published ones.
+Each calibration draw is set by the position of its seed in `--seeds`, not by
+the seed's value, and under the largest-admissible window rule the Optuna seed
+does not affect the Wasserstein selection. Any 20 distinct seeds therefore
+reproduce the table, and the first five draws at batch size 1 are those of
+Table 5. Use a fresh output directory, or the same seed list with `--resume`.
 
 Without `--rescale`, ADWIN and Page-Hinkley read raw squared errors and their
 results differ from the paper's. Use runs that include Wasserstein for the
@@ -126,10 +136,15 @@ uv run --locked --extra research --extra figures python -m experiments.plot_soil
 uv run --locked --extra research --extra figures python -m experiments.plot_wasserstein_diagnostics
 ```
 
-The runner writes calibration selections and pooled counts for Tables 8 and 9.
-`soil_sites_analysis` writes `analysis_first_summer.csv` for Table 10 and the
-Appendix G end-date sensitivity analysis. The primary end date is 30 September
-2025. The final two commands generate Figures 4 and 5, respectively. Their
+The runner writes the calibration selections (`ifs_selection.csv`,
+`era5_land_selection.csv`) for Table 8 and the pooled counts (`summary.csv`)
+for Table 9. `soil_sites_analysis` writes `analysis_first_summer.csv` for
+Table 10 and the Appendix G end-date sensitivity analysis; the primary end date
+is 30 September 2025. The other Appendix G results come from the runner's
+`target_gap_summary.csv`, `episode_definition_sensitivity.csv` and
+`alarm_matching_sensitivity.csv`, from `analysis_minima.csv` and
+`analysis_upgrade_detection.csv` of `soil_sites_analysis`, and from
+`experiments/soil_sites25_info.json`. The final two commands generate Figures 4 and 5, respectively. Their
 default run directory is `data/soil_moisture/sites25/forecast_run`.
 
 To use fresh inputs, replace `--offline` with `--prepare-only` for an initial
@@ -146,7 +161,9 @@ document the earlier four-site study. The inputs archive fills `data/tests`
 (observations), `data/soil_moisture/control` and `data/soil_moisture/forecasts`,
 which are the runner's defaults, as is its four-site list.
 `check_soil_moisture_paper.py` verifies that study's printed values, and
-`plot_soil_moisture.py` draws its monitoring figure:
+`plot_soil_moisture.py` draws its monitoring figure. The table and section
+numbers in the checker refer to the four-site manuscript, not to the paper
+described above:
 
 ```bash
 unzip soil_moisture_inputs_2026-11-05.zip

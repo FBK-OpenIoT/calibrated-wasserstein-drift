@@ -22,7 +22,8 @@ Reading the results:
 Usage, from the repository root:
     python experiments/batch_checking.py --batch-size 10   # one batch size
     python experiments/batch_checking.py --summarize       # combine the runs
-Each run writes to data/batch_checking/batch_<B>/.
+Each run writes to data/batch_checking/batch_<B>/ (data/batch_checking/median_rescaled/batch_<B>/
+with --rescale).
 """
 
 import argparse

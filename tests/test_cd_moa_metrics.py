@@ -111,6 +111,8 @@ def test_evaluate_with_params_reports_cd_moa_metrics_from_null_streams():
         mean_delay=row["mean_first_delay_raw"],
         false_alarm_ucb_per_1000=row["null_poisson_ucb_per_1000"],
     )
+    if not row["conditional_delay_reportable"] and row["detection_rate"] > 0:
+        expected.update(mtd=np.nan, mtr=np.nan, mtr_lower_bound=np.nan)
     for name in CD_MOA_METRICS:
         assert row[name] == pytest.approx(expected[name], nan_ok=True)
 
@@ -170,6 +172,26 @@ def test_fixed_detector_evaluation_reports_cd_moa_metrics():
     )
     # One null alarm over the post-warm-up samples of two null streams.
     assert row["mtfa"] == pytest.approx(row["null_active_samples"] / 1)
-    assert row["mtd"] == pytest.approx(2.0)  # delays 1 and 3
+    assert row["mean_first_delay_raw"] == pytest.approx(2.0)  # delays 1 and 3
     assert row["mdr"] == 0.0
-    assert row["mtr"] == pytest.approx(row["mtfa"] / 2.0)
+    # Two detected streams are below the reporting minimum, so MTD and MTR are withheld.
+    assert not row["conditional_delay_reportable"]
+    assert np.isnan(row["mtd"]) and np.isnan(row["mtr"])
+
+
+def test_add_cd_moa_metrics_withholds_mtd_and_mtr_under_the_reporting_criterion():
+    saved = pd.DataFrame({
+        "null_n_false_alarms": [2, 2, 2],
+        "null_active_samples": [20_000, 20_000, 20_000],
+        "null_poisson_ucb_per_1000": [0.3, 0.3, 0.3],
+        "detection_rate": [0.04, 0.9, 0.0],
+        "mean_first_delay_raw": [12.0, 80.0, np.nan],
+        "conditional_delay_reportable": [False, True, False],
+    })
+    out = add_cd_moa_metrics(saved)
+    assert np.isnan(out.loc[0, ["mtd", "mtr", "mtr_lower_bound"]].astype(float)).all()
+    assert out.loc[0, "mdr"] == pytest.approx(0.96)
+    assert out.loc[0, "mtfa"] == 10_000
+    assert out.loc[1, "mtd"] == 80.0
+    assert out.loc[1, "mtr"] == pytest.approx(10_000 / 80 * 0.9)
+    assert out.loc[2, "mtr"] == 0.0

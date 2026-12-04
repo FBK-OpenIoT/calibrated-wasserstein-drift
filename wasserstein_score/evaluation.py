@@ -1174,22 +1174,33 @@ def cd_moa_metrics(
 
 
 def _cd_moa_from_row(row: dict) -> dict:
-    """CD-MOA metrics of one test-results row; MTFA comes from the null audit."""
-    return cd_moa_metrics(
+    """CD-MOA metrics of one test-results row; MTFA comes from the null audit.
+
+    MTD, MTR and the MTR lower bound follow the conditional-delay reporting
+    criterion: they are NaN when ``conditional_delay_reportable`` is false and
+    some stream was detected, since that delay may come from chance alarms. With
+    no detection MTR stays 0. Rows without the column (older saved runs) are not
+    masked.
+    """
+    metrics = cd_moa_metrics(
         false_alarms=row["null_n_false_alarms"],
         exposure_samples=row["null_active_samples"],
         detection_rate=row["detection_rate"],
         mean_delay=row["mean_first_delay_raw"],
         false_alarm_ucb_per_1000=row["null_poisson_ucb_per_1000"],
     )
+    reportable = row.get("conditional_delay_reportable", True)
+    if row["detection_rate"] > 0 and not (pd.isna(reportable) or bool(reportable)):
+        metrics.update(mtd=np.nan, mtr=np.nan, mtr_lower_bound=np.nan)
+    return metrics
 
 
 def add_cd_moa_metrics(results: pd.DataFrame) -> pd.DataFrame:
     """Return a copy of test results with the CD-MOA columns (see :func:`cd_moa_metrics`).
 
     Works on fresh or saved results (e.g. ``test_summary_results.csv``), since
-    it only needs the null-audit counts, the detection rate and the unmasked
-    mean delay. MTFA is measured on the held-out drift-free streams, so rows
+    it only needs the null-audit counts, the detection rate, the unmasked mean
+    delay and, for the reporting criterion, ``conditional_delay_reportable``. MTFA is measured on the held-out drift-free streams, so rows
     evaluated without null streams get NaN MTFA and MTR.
     """
     missing = set(_CD_MOA_INPUTS) - set(results.columns)
